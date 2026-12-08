@@ -183,7 +183,9 @@ func (g *ServicoPreparacaoDanfse) calcularExclusoesReducoesBC(nota *models.NFSe)
 	valoresDps := nota.InfNFSe.DPS.InfDPS.Valores
 	total := valoresDps.VDescCondIncond.VDescIncond + nota.InfNFSe.Valores.VISSQN + nota.InfNFSe.Valores.VCalcDR
 	if nota.InfNFSe.IBSCBS != nil {
-		total += nota.InfNFSe.IBSCBS.Valores.VCalcReeRepRes
+		// vCalcReeRepRes é do leiaute anterior; na NT 009 (§2.3) ele virou
+		// vCalcAjusteBCIBSCBS (issue #11). Só um dos dois vem no XML.
+		total += nota.InfNFSe.IBSCBS.Valores.VCalcReeRepRes + nota.InfNFSe.IBSCBS.Valores.VCalcAjusteBCIBSCBS
 	}
 	if valoresDps.Trib.TribFed != nil && valoresDps.Trib.TribFed.PisCofins != nil {
 		total += valoresDps.Trib.TribFed.PisCofins.VPis + valoresDps.Trib.TribFed.PisCofins.VCofins

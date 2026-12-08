@@ -91,24 +91,34 @@ var (
 		3: "Intermediário",
 	}
 
+	// mapaCStat segue o Anexo I do leiaute da NFS-e (issue #5): o cStat da
+	// própria nota só descreve a situação de emissão. Cancelamento e
+	// substituição da nota anterior são eventos (e101101, e105102), nunca o
+	// cStat. O 101 vem do leiaute anterior (NFS-e de Substituição Gerada) e o
+	// 107 do leiaute v1.01 (NFS-e MEI). 104 e 105 ficam como estavam, por não
+	// haver fonte para retirá-los.
 	mapaCStat = map[string]string{
 		"100": "NFS-e Regular",
-		"101": "NFS-e Cancelada",
-		"102": "NFS-e Substituída",
-		"103": "NFS-e de Decisão Judicial ou Administrativa",
+		"101": "NFS-e de Substituição Gerada",
+		"102": "NFS-e de Decisão Judicial ou Administrativa",
+		"103": "NFS-e Avulsa",
 		"104": "NFS-e Emitida em Contingência",
 		"105": "NFS-e de Ajuste",
+		"107": "NFS-e MEI",
 	}
 
+	// mapaFinalidadeNFSe segue a NT 009 §2.2 (issue #11).
 	mapaFinalidadeNFSe = map[int]string{
 		0: "NFS-e regular",
-		1: "NFS-e de substituição",
-		2: "NFS-e de ajuste",
+		1: "NFS-e de crédito",
+		2: "NFS-e de débito",
 	}
 
+	// mapaAmbienteGerador segue o TSAmbGeradorNFSe do leiaute (issue #16):
+	// ambGer diz quem gerou a nota; produção ou homologação vem do tpAmb.
 	mapaAmbienteGerador = map[string]string{
-		"1": "Ambiente de Produção",
-		"2": "Ambiente de Homologação",
+		"1": "Prefeitura",
+		"2": "Sistema Nacional da NFS-e",
 	}
 
 	mapaTipoAmbiente = map[int]string{

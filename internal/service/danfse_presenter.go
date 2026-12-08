@@ -84,7 +84,11 @@ func (p *ServicoApresentacaoDanfse) montarAcesso(nota models.NFSe) presentation.
 	tipoEmitente := presentation.MapearTipoEmitente(dps.TpEmit)
 	situacao := presentation.MapearCStat(nota.InfNFSe.CStat)
 	finalidade := "-"
-	if dps.IBSCBS != nil && dps.IBSCBS.FinNFSe != nil {
+	// NT 009 §2.2: finNFSe passou para infDPS; o XML do leiaute anterior
+	// (infDPS/IBSCBS/finNFSe) continua sendo lido (issue #11).
+	if dps.FinNFSe != nil {
+		finalidade = presentation.MapearFinalidadeNFSe(*dps.FinNFSe)
+	} else if dps.IBSCBS != nil && dps.IBSCBS.FinNFSe != nil {
 		finalidade = presentation.MapearFinalidadeNFSe(*dps.IBSCBS.FinNFSe)
 	}
 	return presentation.DadosAcesso{
@@ -301,7 +305,7 @@ func (p *ServicoApresentacaoDanfse) montarTributacaoMunicipal(nota models.NFSe) 
 	}
 	exibirOpcionais := nota.InfNFSe.Valores.TpBM > 0 ||
 		nota.InfNFSe.Valores.VCalcBM > 0 ||
-		dps.Valores.VDedRed.VDR > 0 ||
+		totalDeducoesReducoes(nota) > 0 ||
 		dps.Valores.VDescCondIncond.VDescIncond > 0
 
 	retorno := presentation.DadosTributacaoMunicipal{
@@ -313,7 +317,7 @@ func (p *ServicoApresentacaoDanfse) montarTributacaoMunicipal(nota models.NFSe) 
 		NProcessoSusp:        presentation.TracoSeVazio(dadosTribMun.ExigSusp.NProcesso),
 		BeneficioMunicipal:   presentation.MapearTipoBeneficioMunicipal(nota.InfNFSe.Valores.TpBM),
 		CalculoBM:            presentation.FormatarValorMonetarioOuTraco(calculoBM),
-		TotalDeducoes:        presentation.FormatarValorMonetarioOuTraco(dps.Valores.VDedRed.VDR),
+		TotalDeducoes:        presentation.FormatarValorMonetarioOuTraco(totalDeducoesReducoes(nota)),
 		DescontoIncond:       presentation.FormatarValorMonetarioOuTraco(dps.Valores.VDescCondIncond.VDescIncond),
 		BCISSQN:              presentation.FormatarValorMonetarioOuTraco(nota.InfNFSe.Valores.VBC),
 		AliqAplic:            presentation.FormatarNumeroPercentualOuTraco(ptrFloat(nota.InfNFSe.Valores.PAliqAplic)),
@@ -337,6 +341,32 @@ func (p *ServicoApresentacaoDanfse) montarTributacaoMunicipal(nota models.NFSe) 
 	return retorno
 }
 
+// totalDeducoesReducoes devolve o "Total Deduções/Reduções" do ISSQN. No
+// leiaute da NT 009 (§2.3) é vAjusteBC/vAjusteBCISSQN + vCalcAjusteBCISSQN; no
+// leiaute anterior, o vDR do grupo vDedRed (issue #11).
+func totalDeducoesReducoes(nota models.NFSe) float64 {
+	valoresDps := nota.InfNFSe.DPS.InfDPS.Valores
+	calculado := nota.InfNFSe.Valores.VCalcAjusteBCISSQN
+	if valoresDps.VAjusteBC != nil || calculado != 0 {
+		total := calculado
+		if valoresDps.VAjusteBC != nil {
+			total += valoresDps.VAjusteBC.VAjusteBCISSQN
+		}
+		return total
+	}
+	return valoresDps.VDedRed.VDR
+}
+
+// primeiroPreenchido devolve o primeiro texto não vazio (sem espaços).
+func primeiroPreenchido(valores ...string) string {
+	for _, v := range valores {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 func temDadosTributacaoMunicipal(nota models.NFSe, trib *models.TribMun, regEsp int, calculoBM float64) bool {
 	if trib == nil {
 		return false
@@ -351,7 +381,7 @@ func temDadosTributacaoMunicipal(nota models.NFSe, trib *models.TribMun, regEsp 
 		strings.TrimSpace(trib.ExigSusp.NProcesso) != "" ||
 		nota.InfNFSe.Valores.TpBM != 0 ||
 		calculoBM != 0 ||
-		nota.InfNFSe.DPS.InfDPS.Valores.VDedRed.VDR != 0 ||
+		totalDeducoesReducoes(nota) != 0 ||
 		nota.InfNFSe.DPS.InfDPS.Valores.VDescCondIncond.VDescIncond != 0 ||
 		nota.InfNFSe.Valores.VBC != 0 ||
 		nota.InfNFSe.Valores.PAliqAplic != nil ||
@@ -426,8 +456,11 @@ func (p *ServicoApresentacaoDanfse) montarTributacaoIBSCBS(nota models.NFSe) pre
 	cClassTrib := "-"
 	cIndOp := "-"
 	if nota.InfNFSe.IBSCBS != nil && dps.IBSCBS != nil {
-		cst = presentation.TracoSeVazio(dps.IBSCBS.Valores.Trib.GIBSCBS.CST)
-		cClassTrib = presentation.TracoSeVazio(dps.IBSCBS.Valores.Trib.GIBSCBS.CClassTrib)
+		// NT 009 §2.16: CST e cClassTrib passaram para IBSCBS/valores/trib;
+		// o gIBSCBS do leiaute anterior fica como alternativa (issue #11).
+		trib := dps.IBSCBS.Valores.Trib
+		cst = presentation.TracoSeVazio(primeiroPreenchido(trib.CST, trib.GIBSCBS.CST))
+		cClassTrib = presentation.TracoSeVazio(primeiroPreenchido(trib.CClassTrib, trib.GIBSCBS.CClassTrib))
 		cIndOp = presentation.TracoSeVazio(dps.IBSCBS.CIndOp)
 	}
 

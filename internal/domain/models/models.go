@@ -58,6 +58,8 @@ type InfDPS struct {
 	Serv    Servico    `xml:"serv"`
 	Valores ValoresDPS `xml:"valores"`
 	Subst   Subst      `xml:"subst"`
+	// FinNFSe na posição da NT 009 §2.2 (issue #11).
+	FinNFSe *int       `xml:"finNFSe"`
 	IBSCBS  *IBSCBSDPS `xml:"IBSCBS"`
 }
 
@@ -227,14 +229,25 @@ type Valores struct {
 	VCalcBM    float64  `xml:"vCalcBM"`
 	TpBM       int      `xml:"tpBM"`
 	VCalcDR    float64  `xml:"vCalcDR"`
-	VTotalRet  float64  `xml:"vTotalRet"`
+	// VCalcAjusteBCISSQN substitui o vCalcDR no leiaute da NT 009 (§2.3).
+	VCalcAjusteBCISSQN float64 `xml:"vCalcAjusteBCISSQN"`
+	VTotalRet          float64 `xml:"vTotalRet"`
 }
 
 type ValoresDPS struct {
 	VServPrest      VServPrest      `xml:"vServPrest"`
 	VDescCondIncond VDescCondIncond `xml:"vDescCondIncond"`
 	VDedRed         VDedRed         `xml:"vDedRed"`
-	Trib            Trib            `xml:"trib"`
+	// VAjusteBC substitui o vDedRed no leiaute da NT 009 (§2.3).
+	VAjusteBC *VAjusteBC `xml:"vAjusteBC"`
+	Trib      Trib       `xml:"trib"`
+}
+
+// VAjusteBC é o grupo de ajustes da base de cálculo da NT 009. Só o valor do
+// ajuste do ISSQN informado diretamente entra no DANFSe; os documentos de
+// ajuste (docAjusteBC) chegam ao DANFSe pelo vCalcAjusteBCISSQN da NFS-e.
+type VAjusteBC struct {
+	VAjusteBCISSQN float64 `xml:"vAjusteBCISSQN"`
 }
 
 type VServPrest struct {
@@ -290,9 +303,52 @@ type PisCofins struct {
 	TpRetPisCofins int     `xml:"tpRetPisCofins"`
 }
 
+// Grupos da escolha do totTrib (DPS/infDPS/valores/trib/totTrib).
+const (
+	GrupoTotTribValor      = "vTotTrib"
+	GrupoTotTribPercentual = "pTotTrib"
+	GrupoTotTribSN         = "pTotTribSN"
+	GrupoTotTribIndicador  = "indTotTrib"
+)
+
 type TotTrib struct {
 	VTotTrib VTotTrib `xml:"vTotTrib"`
 	PTotTrib PTotTrib `xml:"pTotTrib"`
+	// PTotTribSN é o percentual do Simples Nacional (issue #3).
+	PTotTribSN *float64 `xml:"pTotTribSN"`
+	// IndTotTrib = 0 indica que o emitente optou por não informar os totais.
+	IndTotTrib *int `xml:"indTotTrib"`
+	// Grupo é o grupo da escolha que veio no XML (GrupoTotTrib*). Fica vazio
+	// quando o TotTrib é montado em memória, sem passar pelo XML.
+	Grupo string `xml:"-"`
+}
+
+// UnmarshalXML guarda, além dos valores, qual grupo da escolha veio no XML:
+// o leiaute é decidido pelo grupo presente, não por um valor maior que zero.
+func (t *TotTrib) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var aux struct {
+		VTotTrib   *VTotTrib `xml:"vTotTrib"`
+		PTotTrib   *PTotTrib `xml:"pTotTrib"`
+		PTotTribSN *float64  `xml:"pTotTribSN"`
+		IndTotTrib *int      `xml:"indTotTrib"`
+	}
+	if err := d.DecodeElement(&aux, &start); err != nil {
+		return err
+	}
+	*t = TotTrib{PTotTribSN: aux.PTotTribSN, IndTotTrib: aux.IndTotTrib}
+	switch {
+	case aux.VTotTrib != nil:
+		t.VTotTrib = *aux.VTotTrib
+		t.Grupo = GrupoTotTribValor
+	case aux.PTotTrib != nil:
+		t.PTotTrib = *aux.PTotTrib
+		t.Grupo = GrupoTotTribPercentual
+	case aux.PTotTribSN != nil:
+		t.Grupo = GrupoTotTribSN
+	case aux.IndTotTrib != nil:
+		t.Grupo = GrupoTotTribIndicador
+	}
+	return nil
 }
 
 type VTotTrib struct {
@@ -308,6 +364,8 @@ type PTotTrib struct {
 }
 
 type IBSCBSDPS struct {
+	// FinNFSe no grupo IBSCBS é do leiaute anterior; na NT 009 ele fica em
+	// infDPS (InfDPS.FinNFSe), que tem precedência.
 	FinNFSe *int          `xml:"finNFSe"`
 	CIndOp  string        `xml:"cIndOp"`
 	Imovel  *Imovel       `xml:"imovel"`
@@ -328,7 +386,11 @@ type ValoresIBSCBS struct {
 }
 
 type TribIBSCBS struct {
-	GIBSCBS GIBSCBS `xml:"gIBSCBS"`
+	// CST e CClassTrib na posição da NT 009 §2.16 (issue #11); o gIBSCBS
+	// guarda a posição do leiaute anterior.
+	CST        string  `xml:"CST"`
+	CClassTrib string  `xml:"cClassTrib"`
+	GIBSCBS    GIBSCBS `xml:"gIBSCBS"`
 }
 
 type GIBSCBS struct {
@@ -337,11 +399,13 @@ type GIBSCBS struct {
 }
 
 type ValoresIBSCBSResp struct {
-	VBC            float64    `xml:"vBC"`
-	VCalcReeRepRes float64    `xml:"vCalcReeRepRes"`
-	UF             AliqIBSUF  `xml:"uf"`
-	Mun            AliqIBSMun `xml:"mun"`
-	Fed            AliqCBS    `xml:"fed"`
+	VBC            float64 `xml:"vBC"`
+	VCalcReeRepRes float64 `xml:"vCalcReeRepRes"`
+	// VCalcAjusteBCIBSCBS substitui o vCalcReeRepRes na NT 009 (§2.3).
+	VCalcAjusteBCIBSCBS float64    `xml:"vCalcAjusteBCIBSCBS"`
+	UF                  AliqIBSUF  `xml:"uf"`
+	Mun                 AliqIBSMun `xml:"mun"`
+	Fed                 AliqCBS    `xml:"fed"`
 }
 
 type AliqIBSUF struct {
