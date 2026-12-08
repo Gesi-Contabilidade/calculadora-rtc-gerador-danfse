@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -10,6 +11,9 @@ import (
 )
 
 type server struct {
+	// Host é o endereço de escuta (SERVER_HOST). Vazio = todas as interfaces,
+	// como antes; 127.0.0.1 deixa o serviço só para a própria máquina.
+	Host string
 	Port int
 }
 
@@ -49,7 +53,13 @@ func (e *Env) Carregar() error {
 		return fmt.Errorf("XML_MAX_SIZE_BYTES acima do teto aceito de %d bytes (32 MiB): %d", service.MaxXMLInputSizeLimit, maxXMLSize)
 	}
 
+	host := strings.TrimSpace(envString("SERVER_HOST", ""))
+	if host != "" && host != "localhost" && net.ParseIP(host) == nil {
+		return fmt.Errorf("SERVER_HOST inválido: deve ser um endereço IP ou localhost, obteve %q", host)
+	}
+
 	e.Server = server{
+		Host: host,
 		Port: port,
 	}
 	e.XMLMaxSizeBytes = maxXMLSize
