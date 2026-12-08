@@ -103,7 +103,7 @@ func run() error {
 
 	port := strconv.Itoa(env.Server.Port)
 	httpServer := &http.Server{
-		Addr:              ":" + port,
+		Addr:              net.JoinHostPort(env.Server.Host, port),
 		Handler:           server,
 		ReadHeaderTimeout: readHeaderTimeout,
 		IdleTimeout:       idleTimeout,
@@ -151,7 +151,7 @@ func run() error {
 		shutdownTelemetryBounded(runtime, logger)
 	}()
 
-	logger.Info("servidor danfse online", "port", port, "log_level", env.LogLevel)
+	logger.Info("servidor danfse online", "host", env.Server.Host, "port", port, "log_level", env.LogLevel)
 	logger.Info("swagger disponível",
 		"url", "http://localhost:"+port+"/api/swagger-ui/index.html",
 	)

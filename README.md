@@ -47,6 +47,7 @@ Variáveis de ambiente suportadas:
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
+| `SERVER_HOST` | vazio | Endereço de escuta (IP ou `localhost`). Vazio escuta em todas as interfaces; `127.0.0.1` deixa o serviço só para a própria máquina (uso no SinergIA). |
 | `SERVER_PORT` | `8080` | Porta HTTP do servidor. |
 | `LOG_LEVEL` | `info` | Nível mínimo de log (JSON em stderr). Valores: `debug`, `info`, `warn`, `error` (case-insensitive). Valor inválido rejeita a inicialização. |
 | `XML_MAX_SIZE_BYTES` | `5242880` | Limite máximo (em bytes) do XML de entrada, aplicado tanto ao limite de corpo HTTP quanto à validação interna do XML (antes e depois da sanitização do `&`). Valores zero, negativos, não numéricos ou acima do teto de `33554432` (32 MiB) rejeitam a inicialização. |

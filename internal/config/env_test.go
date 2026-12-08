@@ -30,6 +30,34 @@ func TestEnvCarregarLeVariaveis(t *testing.T) {
 	}
 }
 
+func TestEnvCarregarHost(t *testing.T) {
+	t.Setenv("SERVER_HOST", "")
+	var padrao Env
+	if err := padrao.Carregar(); err != nil {
+		t.Fatal(err)
+	}
+	if padrao.Server.Host != "" {
+		t.Fatalf("SERVER_HOST padrão deveria ser vazio (todas as interfaces): %+v", padrao)
+	}
+
+	for _, host := range []string{"127.0.0.1", "::1", "localhost"} {
+		t.Setenv("SERVER_HOST", host)
+		var got Env
+		if err := got.Carregar(); err != nil {
+			t.Fatalf("SERVER_HOST=%q: %v", host, err)
+		}
+		if got.Server.Host != host {
+			t.Fatalf("SERVER_HOST=%q: obtido %q", host, got.Server.Host)
+		}
+	}
+
+	t.Setenv("SERVER_HOST", "exemplo.invalido")
+	var invalido Env
+	if err := invalido.Carregar(); err == nil {
+		t.Fatal("esperava erro para SERVER_HOST que não é IP nem localhost")
+	}
+}
+
 func TestEnvCarregarRejeitaPortaInvalida(t *testing.T) {
 	t.Setenv("SERVER_PORT", "abc")
 
